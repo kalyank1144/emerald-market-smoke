@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { categories, products, productsIn, type CategoryId, type Product } from "@/data/store";
+import { productsIn, type Category, type Product } from "@/data/store";
 import { ProductCard } from "@/components/shop/product-card";
 import { Reveal } from "@/components/shop/reveal";
 
 type CatalogProps = {
+  products: Product[];
+  categories: Category[];
   onOpen: (product: Product) => void;
 };
 
-type Filter = "all" | CategoryId;
+type Filter = "all" | string;
 
-export function Catalog({ onOpen }: CatalogProps) {
+export function Catalog({ products, categories, onOpen }: CatalogProps) {
   const [filter, setFilter] = useState<Filter>("all");
-  const visible = filter === "all" ? products : productsIn(filter);
+  const active = filter !== "all" && categories.some((category) => category.id === filter) ? filter : "all";
+  const visible = active === "all" ? products : productsIn(active, products);
 
   function choose(next: Filter) {
     setFilter(next);
@@ -26,22 +29,22 @@ export function Catalog({ onOpen }: CatalogProps) {
         <p className="text-xs tracking-[0.22em] text-ember uppercase">The shelf</p>
         <h2 className="font-display mt-3 text-4xl text-ivory md:text-5xl">Categories</h2>
         <p className="mt-3 max-w-xl text-sm text-mist">
-          Six departments. Pick one to narrow the grid. Prices that move week to week say ask in store.
+          {categories.length} departments. Pick one to narrow the grid. Prices that move week to week say ask in store.
         </p>
       </Reveal>
       <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {categories.map((category, index) => {
-          const count = productsIn(category.id).length;
-          const active = filter === category.id;
+          const count = productsIn(category.id, products).length;
+          const selected = active === category.id;
           return (
             <Reveal key={category.id} delay={index * 60}>
               <button
                 type="button"
-                onClick={() => choose(active ? "all" : category.id)}
+                onClick={() => choose(selected ? "all" : category.id)}
                 className={`press group relative flex h-48 w-full overflow-hidden rounded-card border text-left ${
-                  active ? "border-ember" : "border-line"
+                  selected ? "border-ember" : "border-line"
                 }`}
-                aria-pressed={active}
+                aria-pressed={selected}
               >
                 <img
                   src={category.image}
@@ -63,13 +66,13 @@ export function Catalog({ onOpen }: CatalogProps) {
       </div>
 
       <div id="shelf" className="mt-14 flex flex-wrap gap-2">
-        <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
+        <FilterChip active={active === "all"} onClick={() => setFilter("all")}>
           All
         </FilterChip>
         {categories.map((category) => (
           <FilterChip
             key={category.id}
-            active={filter === category.id}
+            active={active === category.id}
             onClick={() => setFilter(category.id)}
           >
             {category.name}
@@ -79,7 +82,7 @@ export function Catalog({ onOpen }: CatalogProps) {
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((product) => (
-          <ProductCard key={product.id} product={product} onOpen={onOpen} />
+          <ProductCard key={product.id} product={product} categories={categories} onOpen={onOpen} />
         ))}
       </div>
     </section>

@@ -1,0 +1,150 @@
+import { createServerFn } from "@tanstack/react-start";
+import { products as seedProducts } from "@/data/products";
+import { categories as seedCategories, type Category, type Product } from "@/data/store";
+
+export type CounterProduct = Product & { available: boolean; sortOrder: number };
+
+function publicShape(product: Product): Product {
+  return {
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    price: product.price,
+    blurb: product.blurb,
+    detail: product.detail,
+    image: product.image,
+    featured: product.featured,
+    confirm: product.confirm,
+  };
+}
+
+export const listPublicShelf = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const { listCategories, listShelf } = await import("./records.server");
+    const [rows, categories] = await Promise.all([listShelf(false), listCategories()]);
+    return { products: rows.map(publicShape), categories };
+  } catch (error) {
+    console.error("[catalog] public shelf fell back to the seed list", error);
+    return { products: seedProducts.map(publicShape), categories: seedCategories };
+  }
+});
+
+export const counterState = createServerFn({ method: "GET" }).handler(async () => {
+  const { readCounterSession, counterEmail } = await import("./session.server");
+  const { listCategories, listShelf } = await import("./records.server");
+  if (!readCounterSession()) {
+    return { signedIn: false as const, email: await counterEmail(), products: [], categories: [] as Category[] };
+  }
+  return {
+    signedIn: true as const,
+    email: await counterEmail(),
+    products: await listShelf(true),
+    categories: await listCategories(),
+  };
+});
+
+export const counterSignIn = createServerFn({ method: "POST" })
+  .validator((data: { email?: string; password?: string }) => data)
+  .handler(async (ctx) => {
+  const data = ctx.data;
+  const { counterEmail, writeCounterSession } = await import("./session.server");
+  const { dbQuery } = await import("@/lib/db");
+  const { verifyPassword } = await import("./passwords");
+  const email = (data.email ?? "").trim().toLowerCase();
+  const password = data.password ?? "";
+  const account = await dbQuery<{ email: string; password_hash: string }>(
+    "select email, password_hash from counter_account where id = 1",
+  );
+  const row = account[0];
+  const ok =
+    row &&
+    email === row.email.toLowerCase() &&
+    (await verifyPassword(password, row.password_hash));
+  if (!ok) throw new Error("That email or password does not match.");
+  writeCounterSession();
+  return { email: await counterEmail() };
+});
+
+export const counterSignOut = createServerFn({ method: "POST" }).handler(async () => {
+  const { clearCounterSession } = await import("./session.server");
+  clearCounterSession();
+  return { ok: true };
+});
+
+export const counterSave = createServerFn({ method: "POST" })
+  .validator((data: {
+    id?: string;
+    name: string;
+    category: string;
+    price: string;
+    blurb: string;
+    detail: string;
+    confirm: string;
+    featured: boolean;
+    available: boolean;
+    image?: string;
+    imageDataUrl?: string;
+  }) => data)
+  .handler(async (ctx) => {
+  const { readCounterSession } = await import("./session.server");
+  const { saveProduct } = await import("./records.server");
+  if (!readCounterSession()) throw new Error("Sign in again.");
+  const id = await saveProduct(ctx.data);
+  return { id };
+});
+
+export const counterRemove = createServerFn({ method: "POST" })
+  .validator((data: { id?: string }) => data)
+  .handler(async (ctx) => {
+  const { readCounterSession } = await import("./session.server");
+  const { removeProduct } = await import("./records.server");
+  if (!readCounterSession()) throw new Error("Sign in again.");
+  const id = String(ctx.data.id ?? "");
+  if (!id) throw new Error("Missing product.");
+  await removeProduct(id);
+  return { ok: true };
+});
+
+export const counterSaveCategory = createServerFn({ method: "POST" })
+  .validator((data: { id?: string; name: string; blurb: string; imageDataUrl?: string }) => data)
+  .handler(async (ctx) => {
+    const { readCounterSession } = await import("./session.server");
+    const { saveCategory } = await import("./records.server");
+    if (!readCounterSession()) throw new Error("Sign in again.");
+    const id = await saveCategory(ctx.data);
+    return { id };
+  });
+
+export const counterRemoveCategory = createServerFn({ method: "POST" })
+  .validator((data: { id?: string }) => data)
+  .handler(async (ctx) => {
+    const { readCounterSession } = await import("./session.server");
+    const { removeCategory } = await import("./records.server");
+    if (!readCounterSession()) throw new Error("Sign in again.");
+    const id = String(ctx.data.id ?? "");
+    if (!id) throw new Error("Missing department.");
+    await removeCategory(id);
+    return { ok: true };
+  });
+
+export const counterPassword = createServerFn({ method: "POST" })
+  .validator((data: { current?: string; next?: string }) => data)
+  .handler(async (ctx) => {
+  const { readCounterSession } = await import("./session.server");
+  const { dbQuery } = await import("@/lib/db");
+  const { hashPassword, verifyPassword } = await import("./passwords");
+  if (!readCounterSession()) throw new Error("Sign in again.");
+  const data = ctx.data;
+  const next = data.next ?? "";
+  if (next.length < 8) throw new Error("Use at least 8 characters.");
+  const rows = await dbQuery<{ password_hash: string }>(
+    "select password_hash from counter_account where id = 1",
+  );
+  if (!rows[0] || !(await verifyPassword(data.current ?? "", rows[0].password_hash))) {
+    throw new Error("The current password does not match.");
+  }
+  await dbQuery("update counter_account set password_hash = $1, updated_at = now() where id = 1", [
+    await hashPassword(next),
+  ]);
+  return { ok: true };
+});

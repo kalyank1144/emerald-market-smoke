@@ -1,12 +1,14 @@
-import { products, type Product } from "@/data/store";
+import type { Category, Product } from "@/data/store";
 import { ProductCard } from "@/components/shop/product-card";
 import { Reveal } from "@/components/shop/reveal";
 
 type FeaturedProps = {
+  products: Product[];
+  categories: Category[];
   onOpen: (product: Product) => void;
 };
 
-export function Featured({ onOpen }: FeaturedProps) {
+export function Featured({ products, categories, onOpen }: FeaturedProps) {
   const featured = products.filter((product) => product.featured);
 
   return (
@@ -23,10 +25,13 @@ export function Featured({ onOpen }: FeaturedProps) {
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {featured.map((product, index) => (
           <Reveal key={product.id} delay={index * 80} className="h-full min-w-0">
-            <ProductCard product={product} onOpen={onOpen} />
+            <ProductCard product={product} categories={categories} onOpen={onOpen} />
           </Reveal>
         ))}
       </div>
+      {featured.length === 0 ? (
+        <p className="mt-6 text-sm text-mist">Nothing is on the front shelf right now.</p>
+      ) : null}
     </section>
   );
 }

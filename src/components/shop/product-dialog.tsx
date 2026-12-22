@@ -1,13 +1,14 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { categoryName, type Product } from "@/data/store";
+import { categoryName, type Category, type Product } from "@/data/store";
 
 type ProductDialogProps = {
   product: Product | null;
+  categories: Category[];
   onClose: () => void;
 };
 
-export function ProductDialog({ product, onClose }: ProductDialogProps) {
+export function ProductDialog({ product, categories, onClose }: ProductDialogProps) {
   return (
     <Dialog.Root open={product !== null} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -24,12 +25,15 @@ export function ProductDialog({ product, onClose }: ProductDialogProps) {
               </div>
               <div className="flex min-w-0 flex-col p-6 md:p-8">
                 <p className="text-xs tracking-widest text-ember uppercase">
-                  {categoryName(product.category)}
+                  {categoryName(product.category, categories)}
                 </p>
                 <Dialog.Title className="font-display mt-3 text-4xl text-ivory">{product.name}</Dialog.Title>
                 <Dialog.Description className="mt-4 text-sm leading-relaxed text-mist">
                   {product.detail}
                 </Dialog.Description>
+                {product.confirm ? (
+                  <p className="mt-3 text-sm text-ember">{product.confirm}</p>
+                ) : null}
                 <p className="font-display mt-6 text-3xl text-ivory">{product.price}</p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <a

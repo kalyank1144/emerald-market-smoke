@@ -10,33 +10,69 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CounterRouteImport } from './routes/counter'
+import { Route as ApiCategoryImageIdRouteImport } from './routes/api/category-image/$id'
+import { Route as ApiShelfImageIdRouteImport } from './routes/api/shelf-image/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CounterRoute = CounterRouteImport.update({
+  id: '/counter',
+  path: '/counter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCategoryImageIdRoute = ApiCategoryImageIdRouteImport.update({
+  id: '/api/category-image/$id',
+  path: '/api/category-image/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiShelfImageIdRoute = ApiShelfImageIdRouteImport.update({
+  id: '/api/shelf-image/$id',
+  path: '/api/shelf-image/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/counter': typeof CounterRoute
+  '/api/category-image/$id': typeof ApiCategoryImageIdRoute
+  '/api/shelf-image/$id': typeof ApiShelfImageIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/counter': typeof CounterRoute
+  '/api/category-image/$id': typeof ApiCategoryImageIdRoute
+  '/api/shelf-image/$id': typeof ApiShelfImageIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/counter': typeof CounterRoute
+  '/api/category-image/$id': typeof ApiCategoryImageIdRoute
+  '/api/shelf-image/$id': typeof ApiShelfImageIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    '/' | '/counter' | '/api/category-image/$id' | '/api/shelf-image/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/counter' | '/api/category-image/$id' | '/api/shelf-image/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/counter'
+    | '/api/category-image/$id'
+    | '/api/shelf-image/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CounterRoute: typeof CounterRoute
+  ApiCategoryImageIdRoute: typeof ApiCategoryImageIdRoute
+  ApiShelfImageIdRoute: typeof ApiShelfImageIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +84,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/counter': {
+      id: '/counter'
+      path: '/counter'
+      fullPath: '/counter'
+      preLoaderRoute: typeof CounterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/category-image/$id': {
+      id: '/api/category-image/$id'
+      path: '/api/category-image/$id'
+      fullPath: '/api/category-image/$id'
+      preLoaderRoute: typeof ApiCategoryImageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shelf-image/$id': {
+      id: '/api/shelf-image/$id'
+      path: '/api/shelf-image/$id'
+      fullPath: '/api/shelf-image/$id'
+      preLoaderRoute: typeof ApiShelfImageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CounterRoute: CounterRoute,
+  ApiCategoryImageIdRoute: ApiCategoryImageIdRoute,
+  ApiShelfImageIdRoute: ApiShelfImageIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

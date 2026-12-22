@@ -14,7 +14,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Emerald Market & Smoke is a Seattle smoke shop showcase: vapes, glass, papers, and accessories. Visit the counter. Nothing is sold online.",
+          "Emerald Market & Smoke is a Seattle smoke shop showcase: vapes, cigarettes, and hookah. Visit the counter. Nothing is sold online.",
       },
       { name: "theme-color", content: "#0c0a08" },
     ],

@@ -45,7 +45,10 @@ export function Footer() {
           </div>
         </div>
         <p className="border-t border-line px-4 py-4 text-center text-xs text-mist">
-          21+ only. Product photos are stand-ins. Prices are samples and can change at the counter.
+          21+ only. Nothing on this page is for sale. The counter keeps the shelf.{" "}
+          <a href="/counter" className="text-ivory">
+            Counter
+          </a>
         </p>
       </footer>
       <div className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-ink/92 backdrop-blur md:hidden">

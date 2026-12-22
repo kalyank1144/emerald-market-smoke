@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { chapters } from "@/data/store";
+import type { Category } from "@/data/store";
 
-export function Chapter() {
+const lines: Record<string, string> = {
+  vapes: "Set up before you leave.",
+  cigarettes: "The boxes, by name.",
+  hookah: "The base, and the tin beside it.",
+};
+
+export function Chapter({ categories }: { categories: Category[] }) {
   const ref = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(0);
   const [reduce, setReduce] = useState(false);
@@ -38,12 +44,21 @@ export function Chapter() {
     };
   }, [reduce]);
 
-  const index = progress < 0.34 ? 0 : progress < 0.67 ? 1 : 2;
+  const slides = categories.map((category) => ({
+    kicker: category.name,
+    title: lines[category.id] ?? (category.blurb || category.name),
+    image: category.image,
+    alt: category.name,
+  }));
+  const count = Math.max(slides.length, 1);
+  const index = Math.min(count - 1, Math.floor(progress * count));
+
+  if (slides.length === 0) return null;
 
   if (reduce) {
     return (
       <section className="border-y border-line bg-ink-soft" aria-label="What we keep">
-        {chapters.map((chapter) => (
+        {slides.map((chapter) => (
           <article key={chapter.kicker} className="relative min-h-[70svh] overflow-hidden">
             <img src={chapter.image} alt={chapter.alt} className="absolute inset-0 h-full w-full object-cover" />
             <div className="hero-shade absolute inset-0" />
@@ -58,9 +73,14 @@ export function Chapter() {
   }
 
   return (
-    <section ref={ref} className="chapter relative border-y border-line" aria-label="What we keep">
+    <section
+      ref={ref}
+      className="chapter relative border-y border-line"
+      style={{ height: `${count * 85}vh` }}
+      aria-label="What we keep"
+    >
       <div className="sticky top-0 flex h-svh items-end overflow-hidden">
-        {chapters.map((chapter, slide) => (
+        {slides.map((chapter, slide) => (
           <img
             key={chapter.kicker}
             src={chapter.image}
@@ -72,8 +92,8 @@ export function Chapter() {
         ))}
         <div className="hero-shade absolute inset-0" />
         <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16">
-          <p className="text-xs tracking-[0.22em] text-ember uppercase">{chapters[index]?.kicker}</p>
-          <h2 className="font-display text-chapter mt-3 max-w-3xl text-ivory">{chapters[index]?.title}</h2>
+          <p className="text-xs tracking-[0.22em] text-ember uppercase">{slides[index]?.kicker}</p>
+          <h2 className="font-display text-chapter mt-3 max-w-3xl text-ivory">{slides[index]?.title}</h2>
           <div className="mt-8 h-px w-40 bg-line">
             <div className="h-px origin-left bg-ember" style={{ transform: `scaleX(${progress})` }} />
           </div>
