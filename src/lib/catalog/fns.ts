@@ -32,7 +32,7 @@ export const listPublicShelf = createServerFn({ method: "GET" }).handler(async (
 export const counterState = createServerFn({ method: "GET" }).handler(async () => {
   const { readCounterSession, counterEmail } = await import("./session.server");
   const { listCategories, listShelf } = await import("./records.server");
-  if (!readCounterSession()) {
+  if (!(await readCounterSession())) {
     return { signedIn: false as const, email: await counterEmail(), products: [], categories: [] as Category[] };
   }
   return {
@@ -47,11 +47,12 @@ export const counterSignIn = createServerFn({ method: "POST" })
   .validator((data: { email?: string; password?: string }) => data)
   .handler(async (ctx) => {
   const data = ctx.data;
-  const { counterEmail, writeCounterSession } = await import("./session.server");
+  const { clearSignInAttempts, counterEmail, takeSignInAttempt, writeCounterSession } = await import("./session.server");
   const { dbQuery } = await import("@/lib/db");
   const { verifyPassword } = await import("./passwords");
   const email = (data.email ?? "").trim().toLowerCase();
   const password = data.password ?? "";
+  await takeSignInAttempt();
   const account = await dbQuery<{ email: string; password_hash: string }>(
     "select email, password_hash from counter_account where id = 1",
   );
@@ -61,7 +62,8 @@ export const counterSignIn = createServerFn({ method: "POST" })
     email === row.email.toLowerCase() &&
     (await verifyPassword(password, row.password_hash));
   if (!ok) throw new Error("That email or password does not match.");
-  writeCounterSession();
+  await clearSignInAttempts();
+  await writeCounterSession();
   return { email: await counterEmail() };
 });
 
@@ -88,7 +90,7 @@ export const counterSave = createServerFn({ method: "POST" })
   .handler(async (ctx) => {
   const { readCounterSession } = await import("./session.server");
   const { saveProduct } = await import("./records.server");
-  if (!readCounterSession()) throw new Error("Sign in again.");
+  if (!(await readCounterSession())) throw new Error("Sign in again.");
   const id = await saveProduct(ctx.data);
   return { id };
 });
@@ -98,7 +100,7 @@ export const counterRemove = createServerFn({ method: "POST" })
   .handler(async (ctx) => {
   const { readCounterSession } = await import("./session.server");
   const { removeProduct } = await import("./records.server");
-  if (!readCounterSession()) throw new Error("Sign in again.");
+  if (!(await readCounterSession())) throw new Error("Sign in again.");
   const id = String(ctx.data.id ?? "");
   if (!id) throw new Error("Missing product.");
   await removeProduct(id);
@@ -110,7 +112,7 @@ export const counterSaveCategory = createServerFn({ method: "POST" })
   .handler(async (ctx) => {
     const { readCounterSession } = await import("./session.server");
     const { saveCategory } = await import("./records.server");
-    if (!readCounterSession()) throw new Error("Sign in again.");
+    if (!(await readCounterSession())) throw new Error("Sign in again.");
     const id = await saveCategory(ctx.data);
     return { id };
   });
@@ -120,7 +122,7 @@ export const counterRemoveCategory = createServerFn({ method: "POST" })
   .handler(async (ctx) => {
     const { readCounterSession } = await import("./session.server");
     const { removeCategory } = await import("./records.server");
-    if (!readCounterSession()) throw new Error("Sign in again.");
+    if (!(await readCounterSession())) throw new Error("Sign in again.");
     const id = String(ctx.data.id ?? "");
     if (!id) throw new Error("Missing department.");
     await removeCategory(id);
@@ -130,10 +132,10 @@ export const counterRemoveCategory = createServerFn({ method: "POST" })
 export const counterPassword = createServerFn({ method: "POST" })
   .validator((data: { current?: string; next?: string }) => data)
   .handler(async (ctx) => {
-  const { readCounterSession } = await import("./session.server");
+  const { readCounterSession, writeCounterSession } = await import("./session.server");
   const { dbQuery } = await import("@/lib/db");
   const { hashPassword, verifyPassword } = await import("./passwords");
-  if (!readCounterSession()) throw new Error("Sign in again.");
+  if (!(await readCounterSession())) throw new Error("Sign in again.");
   const data = ctx.data;
   const next = data.next ?? "";
   if (next.length < 8) throw new Error("Use at least 8 characters.");
@@ -143,8 +145,10 @@ export const counterPassword = createServerFn({ method: "POST" })
   if (!rows[0] || !(await verifyPassword(data.current ?? "", rows[0].password_hash))) {
     throw new Error("The current password does not match.");
   }
-  await dbQuery("update counter_account set password_hash = $1, updated_at = now() where id = 1", [
+  await dbQuery("update counter_account set password_hash = $1, session_version = session_version + 1, updated_at = now() where id = 1", [
     await hashPassword(next),
   ]);
+  // Other devices are signed out now. Keep this one signed in.
+  await writeCounterSession();
   return { ok: true };
 });

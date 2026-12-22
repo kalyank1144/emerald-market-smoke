@@ -45,8 +45,9 @@ export async function listShelf(includeHidden: boolean) {
 }
 
 export async function imageFor(id: string) {
-  const rows = await dbQuery<{ content_type: string; data: string }>(
-    "select content_type, data from catalog_image where product_id = $1",
+  const rows = await dbQuery<{ content_type: string; data: string; available: boolean }>(
+    `select i.content_type, i.data, p.available from catalog_image i
+     join catalog_product p on p.id = i.product_id where i.product_id = $1`,
     [id],
   );
   return rows[0] ?? null;

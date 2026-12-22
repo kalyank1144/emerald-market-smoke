@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server";
 import { dbQuery } from "@/lib/db";
 
 const COOKIE = "emerald_counter";
@@ -13,23 +13,25 @@ function secret() {
   return "emerald-counter-session";
 }
 
-function sign(exp: number) {
-  const body = `v1.${exp}`;
+function sign(exp: number, version: number) {
+  const body = `v2.${version}.${exp}`;
   const mac = createHmac("sha256", secret()).update(body).digest("base64url");
   return `${body}.${mac}`;
 }
 
-function validToken(token: string | undefined) {
-  if (!token) return false;
+/** The session version a genuine, unexpired token was signed for, or null. */
+function tokenVersion(token: string | undefined) {
+  if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  const exp = Number(parts[1]);
-  if (!Number.isFinite(exp) || exp < Date.now()) return false;
-  const expected = sign(exp);
+  if (parts.length !== 4) return null;
+  const version = Number(parts[1]);
+  const exp = Number(parts[2]);
+  if (!Number.isInteger(version) || !Number.isFinite(exp) || exp < Date.now()) return null;
+  const expected = sign(exp, version);
   const a = Buffer.from(token);
   const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return version;
 }
 
 export async function counterEmail() {
@@ -37,13 +39,49 @@ export async function counterEmail() {
   return rows[0]?.email ?? null;
 }
 
-export function readCounterSession() {
-  return validToken(getCookie(COOKIE));
+async function sessionVersion() {
+  const rows = await dbQuery<{ session_version: number }>(
+    "select session_version from counter_account where id = 1",
+  );
+  return rows[0]?.session_version ?? null;
 }
 
-export function writeCounterSession() {
+export async function readCounterSession() {
+  const version = tokenVersion(getCookie(COOKIE));
+  return version !== null && version === (await sessionVersion());
+}
+
+const MAX_ATTEMPTS = 8;
+
+function visitorKey() {
+  // Vercel sets x-real-ip itself, so a visitor cannot choose it there.
+  const address = getRequestHeader("x-real-ip") ?? "local";
+  return createHmac("sha256", secret()).update(`visitor:${address}`).digest("hex");
+}
+
+/** Count this sign-in try before checking the password, so parallel tries all count. */
+export async function takeSignInAttempt() {
+  await dbQuery("delete from counter_attempt where window_start < now() - interval '15 minutes'");
+  const rows = await dbQuery<{ attempts: number }>(
+    `insert into counter_attempt (visitor, attempts) values ($1, 1)
+     on conflict (visitor) do update set attempts = counter_attempt.attempts + 1
+     returning attempts`,
+    [visitorKey()],
+  );
+  if ((rows[0]?.attempts ?? 1) > MAX_ATTEMPTS) {
+    throw new Error("Too many tries. Wait 15 minutes and try again.");
+  }
+}
+
+export async function clearSignInAttempts() {
+  await dbQuery("delete from counter_attempt where visitor = $1", [visitorKey()]);
+}
+
+export async function writeCounterSession() {
+  const version = await sessionVersion();
+  if (version === null) throw new Error("The counter login is not set up.");
   const exp = Date.now() + FOURTEEN_DAYS * 1000;
-  setCookie(COOKIE, sign(exp), {
+  setCookie(COOKIE, sign(exp, version), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",

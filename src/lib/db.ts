@@ -14,6 +14,8 @@ async function open(): Promise<Sql> {
   const databaseUrl = runtimeDatabaseUrl();
   if (databaseUrl) {
     const pool = new pg.Pool({ connectionString: databaseUrl, max: 3 });
+    // An idle connection that drops emits "error", which would end the process.
+    pool.on("error", (error) => console.error("[db] idle connection dropped", error));
     return {
       query: (text, params) => pool.query(text, params as never[]),
     };
@@ -59,7 +61,12 @@ export function ensureDbReady() {
     await migrate(client);
     const { seedCatalog } = await import("./catalog/seed.server");
     await seedCatalog();
-  })();
+  })().catch((error) => {
+    // Forget the failed start so the next request tries again.
+    client = null;
+    ready = null;
+    throw error;
+  });
   return ready;
 }
 
@@ -74,5 +81,5 @@ export async function dbQuery<T>(text: string, params: unknown[] = []): Promise<
 // Dev bootstraps from the Vite plugin. Production imports this module from a
 // server function, which applies migrations and seeds an empty shelf.
 if (process.env.NODE_ENV === "production") {
-  void ensureDbReady();
+  ensureDbReady().catch((error) => console.error("[db] startup failed, will retry", error));
 }
