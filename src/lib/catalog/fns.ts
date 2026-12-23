@@ -53,8 +53,8 @@ export const counterSignIn = createServerFn({ method: "POST" })
   const email = (data.email ?? "").trim().toLowerCase();
   const password = data.password ?? "";
   await takeSignInAttempt();
-  const account = await dbQuery<{ email: string; password_hash: string }>(
-    "select email, password_hash from counter_account where id = 1",
+  const account = await dbQuery<{ email: string; password_hash: string; session_version: number }>(
+    "select email, password_hash, session_version from counter_account where id = 1",
   );
   const row = account[0];
   const ok =
@@ -63,7 +63,9 @@ export const counterSignIn = createServerFn({ method: "POST" })
     (await verifyPassword(password, row.password_hash));
   if (!ok) throw new Error("That email or password does not match.");
   await clearSignInAttempts();
-  await writeCounterSession();
+  // Sign for the version the password was checked against, so a password change
+  // that lands in between still signs this session out.
+  writeCounterSession(row.session_version);
   return { email: await counterEmail() };
 });
 
@@ -145,10 +147,13 @@ export const counterPassword = createServerFn({ method: "POST" })
   if (!rows[0] || !(await verifyPassword(data.current ?? "", rows[0].password_hash))) {
     throw new Error("The current password does not match.");
   }
-  await dbQuery("update counter_account set password_hash = $1, session_version = session_version + 1, updated_at = now() where id = 1", [
-    await hashPassword(next),
-  ]);
+  const updated = await dbQuery<{ session_version: number }>(
+    `update counter_account set password_hash = $1, session_version = session_version + 1, updated_at = now()
+     where id = 1 and password_hash = $2 returning session_version`,
+    [await hashPassword(next), rows[0].password_hash],
+  );
+  if (!updated[0]) throw new Error("The password was just changed elsewhere. Sign in again.");
   // Other devices are signed out now. Keep this one signed in.
-  await writeCounterSession();
+  writeCounterSession(updated[0].session_version);
   return { ok: true };
 });

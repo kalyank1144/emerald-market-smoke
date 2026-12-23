@@ -54,7 +54,7 @@ export async function readCounterSession() {
 const MAX_ATTEMPTS = 8;
 
 function visitorKey() {
-  // Vercel sets x-real-ip itself, so a visitor cannot choose it there.
+  // Railway and Vercel set x-real-ip themselves, so a visitor cannot choose it.
   const address = getRequestHeader("x-real-ip") ?? "local";
   return createHmac("sha256", secret()).update(`visitor:${address}`).digest("hex");
 }
@@ -77,9 +77,7 @@ export async function clearSignInAttempts() {
   await dbQuery("delete from counter_attempt where visitor = $1", [visitorKey()]);
 }
 
-export async function writeCounterSession() {
-  const version = await sessionVersion();
-  if (version === null) throw new Error("The counter login is not set up.");
+export function writeCounterSession(version: number) {
   const exp = Date.now() + FOURTEEN_DAYS * 1000;
   setCookie(COOKIE, sign(exp, version), {
     httpOnly: true,

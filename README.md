@@ -15,6 +15,8 @@ The first time the database is empty it copies `src/data/products.ts` and create
 - email: `counter@emeraldmarket.local`
 - password: the `OWNER_PASSWORD` environment variable, or `emerald-counter` when that is unset on your own machine. In production no login is created until it is set
 
+Hosting: the site runs on Railway as a plain Node server (`railway.json`, `npm start`). Set `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `OWNER_PASSWORD` and `COUNTER_SECRET` there. The Supabase connection is checked against `certs/supabase-ca.crt`; `scripts/supabase-ca.mjs` holds the same text, so update both together.
+
 Change the password on the counter page before anyone else uses the site. The login page does not show the password. Production needs `COUNTER_SECRET`, a long random value that signs the session cookie. Sign-in fails without it.
 
 Locally the shelf is stored in `.data/pglite` (gitignored). On a host with `DATABASE_URL`, or the `POSTGRES_URL` and `POSTGRES_URL_NON_POOLING` that the Supabase integration on Vercel sets, the same tables live in Postgres and `npm run db:migrate` applies the files in `migrations/`. Uploaded photos are stored in the database. The seed photos stay as files in `public/images/products/`.

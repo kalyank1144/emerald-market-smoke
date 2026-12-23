@@ -1,6 +1,6 @@
 import { products } from "@/data/products";
 import { dbQuery } from "@/lib/db";
-import { runtimeDatabaseUrl } from "../../../scripts/database-url.mjs";
+import { runtimeDatabase } from "../../../scripts/database-url.mjs";
 import { hashPassword } from "@/lib/catalog/passwords";
 
 export const COUNTER_EMAIL = "counter@emeraldmarket.local";
@@ -38,7 +38,7 @@ export async function seedCatalog() {
   const account = await dbQuery<{ id: number }>("select id from counter_account where id = 1");
   if (account.length === 0) {
     // The fallback password is in the public source. Leave the login uncreated.
-    const shared = process.env.NODE_ENV === "production" || Boolean(runtimeDatabaseUrl());
+    const shared = process.env.NODE_ENV === "production" || Boolean(runtimeDatabase());
     if (shared && !process.env.OWNER_PASSWORD?.trim()) {
       console.error("[catalog] OWNER_PASSWORD is not set, so no counter login was created.");
       return;

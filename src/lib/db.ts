@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
-import { runtimeDatabaseUrl } from "../../scripts/database-url.mjs";
+import { runtimeDatabase } from "../../scripts/database-url.mjs";
 import { pendingMigrations } from "../../scripts/migration-plan.mjs";
 
 type Sql = { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
@@ -11,9 +11,9 @@ let client: Sql | null = null;
 let ready: Promise<void> | null = null;
 
 async function open(): Promise<Sql> {
-  const databaseUrl = runtimeDatabaseUrl();
-  if (databaseUrl) {
-    const pool = new pg.Pool({ connectionString: databaseUrl, max: 3 });
+  const database = runtimeDatabase();
+  if (database) {
+    const pool = new pg.Pool({ ...database, max: 3 });
     // An idle connection that drops emits "error", which would end the process.
     pool.on("error", (error) => console.error("[db] idle connection dropped", error));
     return {

@@ -16,11 +16,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import pg from "pg";
-import { migrationDatabaseUrl } from "./database-url.mjs";
+import { migrationDatabase } from "./database-url.mjs";
 import { pendingMigrations } from "./migration-plan.mjs";
 
-const databaseUrl = migrationDatabaseUrl();
-if (!databaseUrl) {
+const database = migrationDatabase();
+if (!database) {
   console.log(
     "[migrate] no database URL set — skipping (the PGLite fallback migrates itself).",
   );
@@ -43,7 +43,7 @@ async function main() {
     return;
   }
 
-  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+  const pool = new pg.Pool({ ...database, max: 1 });
   const client = await pool.connect();
   try {
     await client.query(

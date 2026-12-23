@@ -4,6 +4,7 @@ artifacts/
 .grok/
 public/__grok/
 .vercel/
+.output/
 dist/
 *.log
 .env
