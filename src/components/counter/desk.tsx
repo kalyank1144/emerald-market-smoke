@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useState, type ComponentProps, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import { categoryName, store, type Category } from "@/data/store";
 import { Departments } from "@/components/counter/departments";
@@ -248,13 +249,11 @@ export function CounterDesk({
             <label className="mt-4 block text-sm text-mist" htmlFor="password">
               Password
             </label>
-            <input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               autoComplete="current-password"
               required
-              className={fieldClass}
             />
             <button type="submit" disabled={pending} className={`${primaryClass} mt-6`}>
               {pending ? "Checking…" : "Sign in"}
@@ -484,24 +483,41 @@ function SignedIn({
         <label className="mt-4 block text-sm text-mist" htmlFor="current">
           Current password
         </label>
-        <input id="current" name="current" type="password" autoComplete="current-password" required className={fieldClass} />
+        <PasswordInput id="current" name="current" autoComplete="current-password" required />
         <label className="mt-4 block text-sm text-mist" htmlFor="next">
           New password
         </label>
-        <input
+        <PasswordInput
           id="next"
           name="next"
-          type="password"
           autoComplete="new-password"
           minLength={8}
           required
-          className={fieldClass}
         />
         <button type="submit" disabled={pending} className={`${primaryClass} mt-6`}>
           Update password
         </button>
       </form>
     </>
+  );
+}
+
+function PasswordInput(props: Omit<ComponentProps<"input">, "type" | "className">) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <div className="relative mt-2">
+      <input {...props} type={visible ? "text" : "password"} className={`${fieldClass} !mt-0 pr-12`} />
+      <button
+        type="button"
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-controls={props.id}
+        onClick={() => setVisible((value) => !value)}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-card text-mist outline-none hover:text-ivory focus-visible:text-ember"
+      >
+        <Icon aria-hidden className="size-5" />
+      </button>
+    </div>
   );
 }
 
